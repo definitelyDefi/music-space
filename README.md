@@ -191,25 +191,6 @@ music-space/
 
 ---
 
-## Deployment
-
-The project is deployed on a Hetzner VPS with Nginx as a reverse proxy.
-
-- **Frontend** — built with `npm run build`, served as static files from `/var/www/music-space`
-- **Backend** — running as a systemd service via uvicorn on `:8002`
-- **SSL** — Let's Encrypt via Certbot
-
-**Deploy script:**
-```bash
-cd frontend && npm run build && \
-rsync -avz build/client/ root@your-server:/var/www/music-space/ && \
-rsync -avz --exclude='__pycache__' --exclude='*.pyc' --exclude='.env' \
-  api/ root@your-server:/opt/music-space/ && \
-ssh root@your-server "systemctl restart music-space"
-```
-
----
-
 ## Environment Variables Reference
 
 | Variable | Location | Description |

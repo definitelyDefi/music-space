@@ -1,4 +1,4 @@
-import {memo, useMemo, useState, useEffect} from "react";
+import {memo, useMemo, useState, useEffect, useCallback} from "react";
 import AudioPreview from "~/components/ui/AudioPreview";
 import ShareCard from "~/components/ui/ShareCard";
 import PlaylistPicker from "~/components/ui/PlaylistPicker";
@@ -45,11 +45,22 @@ const PLATFORM_LINKS = [
   {key: "lastfm_url",  label: "Last.fm", cls: "text-red-400   border-red-500/25   bg-red-500/[0.07]   hover:bg-red-500/[0.14]"},
 ] as const;
 
-function TrackCard({track, initialSaved}: {track: Track; initialSaved?: boolean}) {
+function TrackCard({track, initialSaved, onFeedback}: {
+  track: Track;
+  initialSaved?: boolean;
+  onFeedback?: (artist: string, liked: boolean) => void;
+}) {
   const [shareOpen, setShareOpen] = useState(false);
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [saved, setSaved] = useState(initialSaved ?? false);
   const [savePending, setSavePending] = useState(false);
+  const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
+
+  const handleFeedback = useCallback((liked: boolean) => {
+    const next = liked ? "like" : "dislike";
+    setFeedback((prev) => (prev === next ? null : next));
+    onFeedback?.(track.artist, liked);
+  }, [onFeedback, track.artist]);
   const {isConnected} = useSpotifyAuth();
   const {isSavedTrack, saveTrack, unsaveTrack} = useSpotifyActions();
   const spotifyId = extractSpotifyId(track.spotify_url);
@@ -199,6 +210,30 @@ function TrackCard({track, initialSaved}: {track: Track; initialSaved?: boolean}
           ) : (
             <div className="flex-1" />
           )}
+
+          {/* Feedback: 👍 / 👎 */}
+          <button
+            onClick={() => handleFeedback(true)}
+            title="Like — boost similar artists"
+            aria-label="Like"
+            className={`flex-shrink-0 p-1 transition-colors ${feedback === "like" ? "text-green-400" : "text-gray-600 hover:text-green-400"}`}
+          >
+            <svg viewBox="0 0 24 24" fill={feedback === "like" ? "currentColor" : "none"} stroke="currentColor" strokeWidth={2} className="w-3.5 h-3.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+            </svg>
+          </button>
+          <button
+            onClick={() => handleFeedback(false)}
+            title="Dislike — hide similar artists"
+            aria-label="Dislike"
+            className={`flex-shrink-0 p-1 transition-colors ${feedback === "dislike" ? "text-red-400" : "text-gray-600 hover:text-red-400"}`}
+          >
+            <svg viewBox="0 0 24 24" fill={feedback === "dislike" ? "currentColor" : "none"} stroke="currentColor" strokeWidth={2} className="w-3.5 h-3.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17" />
+            </svg>
+          </button>
 
           {/* Spotify save + playlist buttons */}
           {isConnected && spotifyId && (

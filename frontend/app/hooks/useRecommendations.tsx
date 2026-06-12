@@ -13,6 +13,7 @@ export default function useRecommendations({
   newReleasesOnly = false,
   decade = null,
   undergroundOnly = false,
+  userId,
 }: {
   type: "track" | "artist";
   query: string;
@@ -22,6 +23,7 @@ export default function useRecommendations({
   newReleasesOnly?: boolean;
   decade?: string | null;
   undergroundOnly?: boolean;
+  userId?: string;
 }) {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [artists, setArtists] = useState<any[]>([]);
@@ -103,6 +105,7 @@ export default function useRecommendations({
       underground_only: String(undergroundOnly),
     });
     if (decade) params.set("decade", decade);
+    if (userId) params.set("user_id", userId);
 
     const url = `${env.VITE_BACKEND_URL}/recommendations/by-${type}?${params}`;
     const source = new EventSource(url);

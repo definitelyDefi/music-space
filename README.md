@@ -38,6 +38,14 @@ Real-time recommendations powered by Spotify, Deezer & Last.fm — all in one pl
 - **Feeling Lucky** — pick a mood, genre, and language, hit roll, get a curated track
 - **Charts** — top global tracks, genre charts, and country charts powered by Last.fm
 
+### Personalization
+
+- **Taste fingerprint** — on Spotify connect, your top 20 artists are used to build a profile that biases recommendations toward your genres
+- **👍 / 👎 feedback** — like or dislike any track; liked tracks float up immediately and teach the engine your taste over time
+- **Collaborative filtering** — a co-occurrence matrix tracks which artists you like together; the more you like two artists in the same session, the more they reinforce each other in future results
+- **Anonymous → Spotify merge** — feedback given before signing in is preserved and attributed to your Spotify account when you connect
+- **Works without an account** — personalization runs on a local UUID; sign in whenever you want and history carries over
+
 ### Spotify Integration
 - **OAuth 2.0 PKCE** — secure login, no client secret in the browser, tokens auto-refresh
 - **Liked Songs** — save and unsave tracks directly from recommendations
@@ -68,19 +76,23 @@ Real-time recommendations powered by Spotify, Deezer & Last.fm — all in one pl
 | Testing | Vitest + Testing Library |
 
 ### Backend (`/api`)
+
 | | |
 |---|---|
 | Framework | [FastAPI](https://fastapi.tiangolo.com) |
 | Language | Python 3.11+ |
 | Transport | Server-Sent Events (SSE) for streaming results |
-| Caching | Redis |
+| Database | SQLite via aiosqlite (user profiles, signals, co-occurrence) |
+| Caching | Redis (optional — graceful fallback if unavailable) |
 | Image gen | Pillow (OG image) |
-| Testing | pytest |
+| Testing | pytest + respx |
 
 ### External APIs
+
 - **[Spotify Web API](https://developer.spotify.com/documentation/web-api)** — search, recommendations, user library, playlists, top artists/tracks, recently played
-- **[Deezer API](https://developers.deezer.com)** — track metadata, cover art, previews
+- **[Deezer API](https://developers.deezer.com)** — track metadata, cover art, 30s previews
 - **[Last.fm API](https://www.last.fm/api)** — similar artists/tracks, charts, genre data
+- **[Discogs API](https://www.discogs.com/developers)** — release year, genre/style tags, label, cover art
 
 ---
 
@@ -126,7 +138,9 @@ VITE_SPOTIFY_CLIENT_ID=your_spotify_client_id
 SPOTIFY_CLIENT_ID=your_spotify_client_id
 SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
 LASTFM_API_KEY=your_lastfm_api_key
+DISCOGS_USER_AGENT=YourAppName/1.0
 REDIS_URL=redis://localhost:6379
+MUSICSPACE_DB=api/musicspace.db   # optional, defaults to api/musicspace.db
 ```
 
 ### 4. Add Spotify redirect URI
@@ -165,24 +179,27 @@ make install        # Install all dependencies
 ```
 music-space/
 ├── api/
+│   ├── db.py               # SQLite layer: user profiles, signals, co-occurrence, boost
+│   ├── main.py
 │   ├── endpoints/          # FastAPI route handlers
-│   │   ├── recommendations.py   # SSE streaming recommendations
+│   │   ├── recommendations.py   # SSE streaming recommendations (+ boost sort)
+│   │   ├── user.py              # /user/profile, /user/signal, /user/boost, /user/merge
 │   │   ├── charts.py
 │   │   ├── feeling_lucky.py
 │   │   └── token.py
-│   ├── utils/              # Spotify, Deezer, Last.fm clients + helpers
-│   ├── tests/
-│   └── main.py
+│   ├── utils/              # Spotify, Deezer, Last.fm, Discogs clients + helpers
+│   └── tests/
 │
 ├── frontend/
 │   ├── app/
 │   │   ├── routes/         # One file per page (React Router v7)
 │   │   ├── components/
 │   │   │   ├── layout/     # Header, Footer
-│   │   │   ├── track/      # TrackCard, ArtistCard, ArtistHeader
+│   │   │   ├── track/      # TrackCard (with 👍/👎), ArtistCard, ArtistHeader
 │   │   │   └── ui/         # Modals, AudioPreview, SearchInput, ...
-│   │   ├── context/        # SpotifyAuth, Settings, Audio
-│   │   ├── hooks/          # useRecommendations, useSpotifyActions, useSSEStream, ...
+│   │   ├── context/        # SpotifyAuth, Signal (feedback batching), Settings, Audio
+│   │   ├── hooks/          # useRecommendations, useUserIdentity, useProfileSetup,
+│   │   │                   # useSpotifyActions, useSSEStream, ...
 │   │   └── types.ts
 │   └── tests/
 │
@@ -201,7 +218,9 @@ music-space/
 | `SPOTIFY_CLIENT_ID` | api/.env | Spotify client ID (for backend token exchange) |
 | `SPOTIFY_CLIENT_SECRET` | api/.env | Spotify client secret |
 | `LASTFM_API_KEY` | api/.env | Last.fm API key |
-| `REDIS_URL` | api/.env | Redis connection string |
+| `DISCOGS_USER_AGENT` | api/.env | Discogs API user-agent string |
+| `REDIS_URL` | api/.env | Redis connection string (optional) |
+| `MUSICSPACE_DB` | api/.env | SQLite DB path (optional, defaults to `api/musicspace.db`) |
 
 ---
 

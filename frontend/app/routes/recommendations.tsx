@@ -1,7 +1,9 @@
 import type {Route} from "./+types/home";
 import {useSearchParams, useLocation} from "react-router-dom";
-import {useState, useEffect, useMemo} from "react";
+import {useState, useEffect, useMemo, useCallback} from "react";
 import useRecommendations from "~/hooks/useRecommendations";
+import useUserIdentity from "~/hooks/useUserIdentity";
+import {useSignals} from "~/context/SignalContext";
 import ArtistHeader from "~/components/track/ArtistHeader";
 import TrackCard from "~/components/track/TrackCard";
 import ArtistCard from "~/components/track/ArtistCard";
@@ -30,6 +32,8 @@ export function meta({location}: Route.MetaArgs) {
   ];
 }
 
+const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL as string) || "/api";
+
 function RecommendationsInner() {
   const [params] = useSearchParams();
   const location = useLocation();
@@ -43,6 +47,10 @@ function RecommendationsInner() {
   const {shuffle, includeOriginal, depth, newReleasesOnly, decade, undergroundOnly, hideSaved} = useSettings();
   const {isConnected} = useSpotifyAuth();
   const {getSavedTracks} = useSpotifyActions();
+  const {userId, isAnonymous} = useUserIdentity();
+  const {queueSignal} = useSignals();
+
+  // ── Hide saved tracks ──────────────────────────────────────────────────────
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -61,10 +69,44 @@ function RecommendationsInner() {
     return () => { cancelled = true; };
   }, [isConnected, hideSaved]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── SSE ────────────────────────────────────────────────────────────────────
   const {tracks, artists, artist, artistEnriching, loading, hasMore, error, retry, loadMore} = useRecommendations({
     type, query, shuffle, includeOriginal, depth, newReleasesOnly, decade, undergroundOnly,
+    userId: isAnonymous ? undefined : userId,
   });
 
+  // ── Session re-ranking (todo 14) ───────────────────────────────────────────
+  const [sessionBoosts, setSessionBoosts] = useState<Record<string, number>>({});
+
+  // Reset boosts when query changes
+  useEffect(() => {
+    setSessionBoosts({});
+    setBackendBoostScores({});
+  }, [query, type]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleFeedback = useCallback((artist: string, liked: boolean) => {
+    setSessionBoosts((prev) => ({
+      ...prev,
+      [artist]: (prev[artist] ?? 0) + (liked ? 1 : -1),
+    }));
+    queueSignal({artist, action: liked ? "like" : "dislike"});
+  }, [queueSignal]);
+
+  // ── Backend boost re-ranking (todo 13) ────────────────────────────────────
+  const [backendBoostScores, setBackendBoostScores] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (loading || isAnonymous || tracks.length === 0) return;
+    const artistList = [...new Set(tracks.map((t) => t.artist).filter(Boolean))];
+    if (!artistList.length) return;
+    const qs = new URLSearchParams({user_id: userId, artists: artistList.join(",")});
+    fetch(`${BACKEND_URL}/user/boost?${qs}`)
+      .then((r) => r.json())
+      .then((data) => setBackendBoostScores(data.scores || {}))
+      .catch(() => {});
+  }, [loading, userId, isAnonymous]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Combined track list ────────────────────────────────────────────────────
   const displayedTracks = useMemo(() => {
     if (!hideSaved || !isConnected || savedIds.size === 0) return tracks;
     return tracks.filter((t) => {
@@ -72,6 +114,18 @@ function RecommendationsInner() {
       return !id || !savedIds.has(id);
     });
   }, [tracks, hideSaved, isConnected, savedIds]);
+
+  const rankedTracks = useMemo(() => {
+    const hasSession = Object.values(sessionBoosts).some((v) => v !== 0);
+    const hasBackend = Object.keys(backendBoostScores).length > 0;
+    if (!hasSession && !hasBackend) return displayedTracks;
+    return [...displayedTracks].sort((a, b) => {
+      // Session feedback (100×) dominates backend co-occurrence boost (0–1)
+      const sa = (sessionBoosts[a.artist] ?? 0) * 100 + (backendBoostScores[a.artist] ?? 0);
+      const sb = (sessionBoosts[b.artist] ?? 0) * 100 + (backendBoostScores[b.artist] ?? 0);
+      return sb - sa;
+    });
+  }, [displayedTracks, sessionBoosts, backendBoostScores]);
 
   const icon = type === "artist" ? "🎸" : "🎵";
   const done = !loading && !hasMore && tracks.length > 0;
@@ -107,7 +161,13 @@ function RecommendationsInner() {
         )
       ) : (
         <div className="grid gap-4">
-          {displayedTracks.map((t) => <TrackCard key={`${t.title}|${t.artist}`} track={t} />)}
+          {rankedTracks.map((t) => (
+            <TrackCard
+              key={`${t.title}|${t.artist}`}
+              track={t}
+              onFeedback={handleFeedback}
+            />
+          ))}
         </div>
       )}
 

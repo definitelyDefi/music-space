@@ -7,7 +7,14 @@ import {Footer} from "./components/layout/Footer";
 import {SettingsProvider} from "./context/SettingsContext";
 import {AudioProvider} from "./context/AudioContext";
 import {SpotifyAuthProvider} from "./context/SpotifyAuthContext";
+import {SignalProvider} from "./context/SignalContext";
 import SettingsModal from "./components/ui/SettingsModal";
+import useProfileSetup from "./hooks/useProfileSetup";
+
+function AppSetup() {
+  useProfileSetup();
+  return null;
+}
 
 export const links: Route.LinksFunction = () => [
   {rel: "preconnect", href: "https://fonts.googleapis.com"},
@@ -49,15 +56,18 @@ export function Layout({children}: {children: React.ReactNode}) {
       </head>
       <body>
         <SpotifyAuthProvider>
-          <AudioProvider>
-            <SettingsProvider>
-              <Header />
-              {children}
-              <SettingsModal />
-              <ScrollRestoration />
-              <Footer />
-            </SettingsProvider>
-          </AudioProvider>
+          <SignalProvider>
+            <AudioProvider>
+              <SettingsProvider>
+                <AppSetup />
+                <Header />
+                {children}
+                <SettingsModal />
+                <ScrollRestoration />
+                <Footer />
+              </SettingsProvider>
+            </AudioProvider>
+          </SignalProvider>
         </SpotifyAuthProvider>
         <Scripts />
       </body>

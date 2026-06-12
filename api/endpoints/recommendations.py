@@ -19,9 +19,23 @@ from utils.spotify import extract_artist_info_from_spotify, fetch_spotify_tracks
 from utils.enrich import enrich_artist_metadata, enrich_track
 from utils.spotify_token import get_spotify_token
 from utils import cache
+import db
 
 load_dotenv()
 LASTFM_API_KEY = os.getenv("LASTFM_API_KEY")
+
+
+def _apply_boost_sort(tracks: list[dict], boost_scores: dict[str, float]) -> list[dict]:
+    """Re-sort tracks by blending original position (60%) with co-occurrence boost (40%)."""
+    if not boost_scores or not tracks:
+        return tracks
+    n = len(tracks)
+    def key(item: tuple[int, dict]) -> float:
+        idx, t = item
+        base = 1.0 - (idx / n)
+        boost = boost_scores.get(t.get("artist", ""), 0.0)
+        return base * 0.6 + boost * 0.4
+    return [t for _, t in sorted(enumerate(tracks), key=key, reverse=True)]
 
 router = APIRouter()
 
@@ -67,6 +81,7 @@ async def recommendations_by_track_enriched_stream(
     new_releases_only: bool = Query(False),
     decade: str | None = Query(None),
     underground_only: bool = Query(False),
+    user_id: str | None = Query(None),
 ):
     min_year, max_year = _parse_year_filter(new_releases_only, decade)
 
@@ -86,6 +101,13 @@ async def recommendations_by_track_enriched_stream(
         if cached:
             yield "data: " + json.dumps({"artist": cached.get("artist")}) + "\n\n"
             tracks_out = cached.get("tracks", [])
+            if user_id and not shuffle:
+                distinct = list({t.get("artist", "") for t in tracks_out if t.get("artist")})
+                try:
+                    boost_scores = await db.get_boost(user_id, distinct)
+                    tracks_out = _apply_boost_sort(tracks_out, boost_scores)
+                except Exception:
+                    pass
             if shuffle:
                 random.shuffle(tracks_out)
             for t in tracks_out:
@@ -159,6 +181,14 @@ async def recommendations_by_track_enriched_stream(
                 if not include_original and track_artist:
                     ta = track_artist.lower().strip()
                     all_unique = [t for t in all_unique if not (lambda c: c == ta or ta in c or c in ta)(t.get("artist", "").lower().strip())]
+
+                if user_id and not shuffle:
+                    distinct = list({t.get("artist", "") for t in all_unique if t.get("artist")})
+                    try:
+                        boost_scores = await db.get_boost(user_id, distinct)
+                        all_unique = _apply_boost_sort(all_unique, boost_scores)
+                    except Exception:
+                        pass
 
                 if shuffle:
                     random.shuffle(all_unique)
@@ -258,6 +288,7 @@ async def recommendations_by_artist_stream(
     new_releases_only: bool = Query(False),
     decade: str | None = Query(None),
     underground_only: bool = Query(False),
+    user_id: str | None = Query(None),
 ):
     min_year, max_year = _parse_year_filter(new_releases_only, decade)
 
@@ -277,6 +308,13 @@ async def recommendations_by_artist_stream(
         if cached:
             yield "data: " + json.dumps({"artist": cached.get("artist")}) + "\n\n"
             tracks_out = cached.get("tracks", [])
+            if user_id and not shuffle:
+                distinct = list({t.get("artist", "") for t in tracks_out if t.get("artist")})
+                try:
+                    boost_scores = await db.get_boost(user_id, distinct)
+                    tracks_out = _apply_boost_sort(tracks_out, boost_scores)
+                except Exception:
+                    pass
             if shuffle:
                 random.shuffle(tracks_out)
             for t in tracks_out:
@@ -355,6 +393,14 @@ async def recommendations_by_artist_stream(
                 if not include_original:
                     an = artist_name.lower().strip()
                     all_unique = [t for t in all_unique if not (lambda c: c == an or an in c or c in an)(t.get("artist", "").lower().strip())]
+
+                if user_id and not shuffle:
+                    distinct = list({t.get("artist", "") for t in all_unique if t.get("artist")})
+                    try:
+                        boost_scores = await db.get_boost(user_id, distinct)
+                        all_unique = _apply_boost_sort(all_unique, boost_scores)
+                    except Exception:
+                        pass
 
                 if shuffle:
                     random.shuffle(all_unique)

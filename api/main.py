@@ -1,14 +1,24 @@
 import io
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 
+from db import init_db
 from endpoints.feeling_lucky import router as feeling_lucky_router
 from endpoints.recommendations import router as recommendations_router
 from endpoints.token import router as token_router
 from endpoints.charts import router as charts_router
+from endpoints.user import router as user_router
 
-app = FastAPI(redirect_slashes=False)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await init_db()
+    yield
+
+
+app = FastAPI(redirect_slashes=False, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -22,6 +32,7 @@ app.include_router(feeling_lucky_router)
 app.include_router(recommendations_router)
 app.include_router(token_router)
 app.include_router(charts_router)
+app.include_router(user_router)
 
 
 @app.get("/og-image.png")

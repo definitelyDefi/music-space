@@ -98,10 +98,6 @@ export default function About() {
                 </svg>
                 GitHub
               </a>
-              <a href="https://buymeacoffee.com/denisbeliy" target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border border-yellow-500/20 text-yellow-400 hover:text-yellow-300 hover:border-yellow-500/40 bg-yellow-500/[0.05] hover:bg-yellow-500/[0.10] transition-all">
-                ☕ Buy me a coffee
-              </a>
             </div>
           </div>
         </div>

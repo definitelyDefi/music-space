@@ -247,7 +247,7 @@ export function Header() {
           {/* Right side: spotify + settings + mobile burger */}
           <div className="flex items-center gap-2">
             <SpotifyButton />
-            <button
+            {location.pathname !== "/radio" && <button
               onClick={openSettings}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/[0.08]
                 bg-white/[0.03] hover:bg-white/[0.06] text-gray-400 hover:text-green-400
@@ -259,7 +259,7 @@ export function Header() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
               <span className="hidden sm:inline">Settings</span>
-            </button>
+            </button>}
 
             {/* Mobile burger */}
             <button
@@ -366,7 +366,7 @@ export function Header() {
             </nav>
 
             {/* Settings at the bottom */}
-            <div className="px-3 pb-6 border-t border-white/[0.06] pt-3">
+            {location.pathname !== "/radio" && <div className="px-3 pb-6 border-t border-white/[0.06] pt-3">
               <button
                 onClick={() => { setOpen(false); openSettings(); }}
                 className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium border border-white/[0.08] bg-white/[0.03] text-gray-400 hover:text-white hover:bg-white/[0.06] transition-all"
@@ -377,7 +377,7 @@ export function Header() {
                 </svg>
                 Recommendation Settings
               </button>
-            </div>
+            </div>}
           </div>
         </div>
       )}

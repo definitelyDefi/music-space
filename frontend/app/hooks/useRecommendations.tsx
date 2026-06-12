@@ -1,10 +1,6 @@
 import {useEffect, useRef, useState, useCallback} from "react";
 import useSearchHistory from "./useSearchHistory";
-
-type Track = {
-  title: string;
-  artist: string;
-};
+import type {Track} from "~/types";
 
 const PAGE_SIZE = 20;
 
@@ -182,6 +178,7 @@ export default function useRecommendations({
   const loadMore = useCallback(() => {
     if (!hasMoreRef.current || loadingRef.current) return;
     loadingRef.current = true;
+    setLoading(true);
     setPage((prev) => prev + 1);
   }, []);
 

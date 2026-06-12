@@ -7,6 +7,7 @@ export interface Settings {
   newReleasesOnly: boolean;
   decade: string | null; // e.g. "1980" means 1980–1989; null = all time
   undergroundOnly: boolean;
+  hideSaved: boolean;
 }
 
 interface SettingsContextType extends Settings {
@@ -16,6 +17,7 @@ interface SettingsContextType extends Settings {
   setNewReleasesOnly: (val: boolean) => void;
   setDecade: (val: string | null) => void;
   setUndergroundOnly: (val: boolean) => void;
+  setHideSaved: (val: boolean) => void;
   isOpen: boolean;
   openSettings: () => void;
   closeSettings: () => void;
@@ -40,6 +42,7 @@ const defaults: Settings = {
   newReleasesOnly: false,
   decade: null,
   undergroundOnly: false,
+  hideSaved: false,
 };
 
 export function SettingsProvider({children}: {children: ReactNode}) {
@@ -62,6 +65,7 @@ export function SettingsProvider({children}: {children: ReactNode}) {
   const setNewReleasesOnly = (val: boolean) => setSettings((s) => ({...s, newReleasesOnly: val}));
   const setDecade = (val: string | null) => setSettings((s) => ({...s, decade: val}));
   const setUndergroundOnly = (val: boolean) => setSettings((s) => ({...s, undergroundOnly: val}));
+  const setHideSaved = (val: boolean) => setSettings((s) => ({...s, hideSaved: val}));
 
   return (
     <SettingsContext.Provider
@@ -73,6 +77,7 @@ export function SettingsProvider({children}: {children: ReactNode}) {
         setNewReleasesOnly,
         setDecade,
         setUndergroundOnly,
+        setHideSaved,
         isOpen,
         openSettings: () => setIsOpen(true),
         closeSettings: () => setIsOpen(false),

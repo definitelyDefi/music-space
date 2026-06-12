@@ -15,6 +15,7 @@
     "@headlessui/react": "^2.2.7",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@react-router/node": "^7.5.3",
+    "@tanstack/react-virtual": "^3.13.24",
     "axios": "^1.10.0",
     "framer-motion": "^12.16.0",
     "isbot": "^5.1.27",

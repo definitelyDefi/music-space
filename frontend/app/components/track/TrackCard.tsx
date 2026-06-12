@@ -29,7 +29,7 @@ interface Track {
   cover_url?: string;
   spotify_url?: string;
   deezer_url?: string;
-  preview_url?: string;
+  preview_url?: string | null;
   lastfm_url?: string;
   genre?: string[];
   style?: string[];

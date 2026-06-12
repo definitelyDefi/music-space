@@ -2,6 +2,7 @@ import {Dialog, DialogTitle, DialogPanel} from "@headlessui/react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {HelpCircle} from "lucide-react";
 import {useSettings} from "~/context/SettingsContext";
+import {useSpotifyAuth} from "~/context/SpotifyAuthContext";
 
 function Info({text}: {text: string}) {
   return (
@@ -76,7 +77,9 @@ export default function SettingsModal() {
     newReleasesOnly, setNewReleasesOnly,
     decade, setDecade,
     undergroundOnly, setUndergroundOnly,
+    hideSaved, setHideSaved,
   } = useSettings();
+  const {isConnected} = useSpotifyAuth();
 
   const conflicting = undergroundOnly && newReleasesOnly && !decade;
 
@@ -148,6 +151,12 @@ export default function SettingsModal() {
                 <Row label="Underground only" info="Show only obscure, low-popularity tracks (Spotify popularity ≤ 35). Deezer and Last.fm tracks always pass through.">
                   <Toggle checked={undergroundOnly} onChange={setUndergroundOnly} />
                 </Row>
+
+                {isConnected && (
+                  <Row label="Hide saved tracks" info="Filter out tracks already in your Spotify liked songs so you only see new discoveries. Checks your last 200 saved tracks.">
+                    <Toggle checked={hideSaved} onChange={setHideSaved} />
+                  </Row>
+                )}
 
                 <Row label="New releases only" info="Limit results to tracks released within the last 3 years — ignored if a decade is selected below">
                   <Toggle

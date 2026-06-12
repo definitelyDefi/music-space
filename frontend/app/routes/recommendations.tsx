@@ -1,6 +1,6 @@
 import type {Route} from "./+types/home";
 import {useSearchParams, useLocation} from "react-router-dom";
-import {useState} from "react";
+import {useState, useEffect, useMemo} from "react";
 import useRecommendations from "~/hooks/useRecommendations";
 import ArtistHeader from "~/components/track/ArtistHeader";
 import TrackCard from "~/components/track/TrackCard";
@@ -10,6 +10,8 @@ import Loader from "~/components/ui/Loader";
 import PageWrapper from "~/components/ui/PageWrapper";
 import ErrorBoundary from "~/components/ui/ErrorBoundary";
 import {useSettings} from "~/context/SettingsContext";
+import {useSpotifyAuth} from "~/context/SpotifyAuthContext";
+import useSpotifyActions, {extractSpotifyId} from "~/hooks/useSpotifyActions";
 
 export function meta({location}: Route.MetaArgs) {
   const params = new URLSearchParams(location.search);
@@ -38,11 +40,38 @@ function RecommendationsInner() {
   const type = (typeParam === "artist" || typeParam === "track" ? typeParam : pathType) as "track" | "artist";
 
   const [showArtists, setShowArtists] = useState(false);
-  const {shuffle, includeOriginal, depth, newReleasesOnly, decade, undergroundOnly} = useSettings();
+  const {shuffle, includeOriginal, depth, newReleasesOnly, decade, undergroundOnly, hideSaved} = useSettings();
+  const {isConnected} = useSpotifyAuth();
+  const {getSavedTracks} = useSpotifyActions();
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!hideSaved || !isConnected) { setSavedIds(new Set()); return; }
+    let cancelled = false;
+    async function load() {
+      const ids = new Set<string>();
+      for (let offset = 0; offset < 200; offset += 50) {
+        const data = await getSavedTracks(50, offset);
+        data.items.forEach((i) => ids.add(i.track.id));
+        if (!data.next) break;
+      }
+      if (!cancelled) setSavedIds(ids);
+    }
+    load().catch(() => {});
+    return () => { cancelled = true; };
+  }, [isConnected, hideSaved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const {tracks, artists, artist, artistEnriching, loading, hasMore, error, retry, loadMore} = useRecommendations({
     type, query, shuffle, includeOriginal, depth, newReleasesOnly, decade, undergroundOnly,
   });
+
+  const displayedTracks = useMemo(() => {
+    if (!hideSaved || !isConnected || savedIds.size === 0) return tracks;
+    return tracks.filter((t) => {
+      const id = extractSpotifyId(t.spotify_url);
+      return !id || !savedIds.has(id);
+    });
+  }, [tracks, hideSaved, isConnected, savedIds]);
 
   const icon = type === "artist" ? "🎸" : "🎵";
   const done = !loading && !hasMore && tracks.length > 0;
@@ -78,7 +107,7 @@ function RecommendationsInner() {
         )
       ) : (
         <div className="grid gap-4">
-          {tracks.map((t) => <TrackCard key={`${t.title}|${t.artist}`} track={t} />)}
+          {displayedTracks.map((t) => <TrackCard key={`${t.title}|${t.artist}`} track={t} />)}
         </div>
       )}
 

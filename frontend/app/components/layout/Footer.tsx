@@ -39,14 +39,6 @@ export function Footer() {
                 </svg>
                 GitHub
               </a>
-              <a
-                href="https://buymeacoffee.com/denisbeliy"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border border-yellow-500/20 text-yellow-500/70 hover:text-yellow-400 hover:border-yellow-500/40 transition-all"
-              >
-                ☕ Buy me a coffee
-              </a>
             </div>
           </div>
 
